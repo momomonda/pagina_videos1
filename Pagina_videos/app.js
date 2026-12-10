@@ -1,299 +1,291 @@
-const canvas = document.getElementById('quiz-canvas');
+const canvas = document.getElementById('quizCanvas');
 const ctx = canvas.getContext('2d');
+const jsonInput = document.getElementById('jsonInput');
+const channelHandleInput = document.getElementById('channelHandle');
+const secondsInput = document.getElementById('secondsInput');
+const btnPreview = document.getElementById('btnPreview');
+const btnStartBatch = document.getElementById('btnStartBatch');
+const batchCounter = document.getElementById('batchCounter');
+const batchPercent = document.getElementById('batchPercent');
+const batchProgressBar = document.getElementById('batchProgressBar');
+const recBadge = document.getElementById('recBadge');
 
-const channelHandleInput = document.getElementById('channel-handle');
-const themeSelect = document.getElementById('theme-select');
-const secondsInput = document.getElementById('seconds-per-video');
-const batchJsonInput = document.getElementById('batch-json');
-const btnLoadSample = document.getElementById('btn-load-sample');
-const btnPreview = document.getElementById('btn-preview');
-const btnStartBatch = document.getElementById('btn-start-batch');
-const batchCounter = document.getElementById('batch-counter');
-const batchPercent = document.getElementById('batch-percent');
-const batchProgressBar = document.getElementById('batch-progress-bar');
-const recBadge = document.getElementById('rec-badge');
-
-const THEMES = {
-  cyber: { bg1: '#090d16', bg2: '#1e1b4b', accent: '#38bdf8', card: 'rgba(30, 41, 59, 0.85)' },
-  gold: { bg1: '#140f07', bg2: '#3b240b', accent: '#f59e0b', card: 'rgba(41, 28, 14, 0.88)' },
-  emerald: { bg1: '#041410', bg2: '#064e3b', accent: '#10b981', card: 'rgba(6, 55, 42, 0.85)' }
-};
-
-let currentItem = null;
-let startTime = performance.now();
 let isBatchRunning = false;
+let currentItem = {
+  categoria: "CIENCIA EXTREMA #1",
+  pregunta: "¿Cuál es el único metal que es líquido a temperatura ambiente?",
+  a: "Platino",
+  b: "Mercurio",
+  c: "Galio",
+  correcta: "B"
+};
+let startTime = performance.now();
 
-// Parsear JSON de preguntas
 function obtenerListaPreguntas() {
   try {
-    const data = JSON.parse(batchJsonInput.value);
-    if (!Array.isArray(data) || data.length === 0) throw new Error();
+    const data = JSON.parse(jsonInput.value.trim());
+    if (!Array.isArray(data) || data.length === 0) return null;
     return data;
-  } catch {
+  } catch (e) {
     return null;
   }
 }
 
-function actualizarContadorCola() {
-  const lista = obtenerListaPreguntas();
-  if (lista) {
-    batchCounter.textContent = `Cola: ${lista.length} videos listos`;
-    if (!currentItem) currentItem = lista[0];
-  } else {
-    batchCounter.textContent = 'Error en formato JSON';
-  }
+// Partículas ambientales de fondo
+const particles = Array.from({ length: 28 }, () => ({
+  x: Math.random() * 1080,
+  y: Math.random() * 1920,
+  r: 4 + Math.random() * 10,
+  speed: 0.4 + Math.random() * 1.1,
+  alpha: 0.08 + Math.random() * 0.15
+}));
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
 }
 
-batchJsonInput.addEventListener('input', actualizarContadorCola);
-actualizarContadorCola();
-
-btnLoadSample.addEventListener('click', () => {
-  const ejemplo = [
-    { categoria: "HISTORIA OCULTA #1", pregunta: "¿Cuánto duró la guerra más corta de la historia?", a: "38 minutos", b: "2 días", c: "14 horas", correcta: "A" },
-    { categoria: "CUERPO HUMANO #2", pregunta: "¿Cuál es el órgano más pesado del cuerpo humano?", a: "El hígado", b: "La piel", c: "El cerebro", correcta: "B" },
-    { categoria: "UNIVERSO #3", pregunta: "¿De qué color es la puesta de sol en Marte?", a: "Roja intensa", b: "Verde esmeralda", c: "Azul", correcta: "C" },
-    { categoria: "TECNOLOGÍA #4", pregunta: "¿En qué año se envió el primer mensaje SMS?", a: "1992", b: "1998", c: "1985", correcta: "A" },
-    { categoria: "NATURALEZA #5", pregunta: "¿Cuántos corazones tiene un pulpo?", a: "Uno", b: "Tres", c: "Dos", correcta: "B" }
-  ];
-  batchJsonInput.value = JSON.stringify(ejemplo, null, 2);
-  actualizarContadorCola();
-  currentItem = ejemplo[0];
-  startTime = performance.now();
-});
-
-btnPreview.addEventListener('click', () => {
-  if (isBatchRunning) return;
-  const lista = obtenerListaPreguntas();
-  if (!lista) return alert('Revisa que el JSON esté bien escrito.');
-  currentItem = lista[0];
-  startTime = performance.now();
-});
-
-function dibujarTextoMultilinea(texto, x, y, maxWidth, lineHeight) {
-  const palabras = texto.split(' ');
-  let linea = '';
-  let posY = y;
-  for (let n = 0; n < palabras.length; n++) {
-    const prueba = linea + palabras[n] + ' ';
-    if (ctx.measureText(prueba).width > maxWidth && n > 0) {
-      ctx.fillText(linea, x, posY);
-      linea = palabras[n] + ' ';
-      posY += lineHeight;
+function wrapText(ctx, text, x, y, maxWidth, lineHeight) {
+  const words = text.split(' ');
+  let line = '';
+  const lines = [];
+  for (let n = 0; n < words.length; n++) {
+    const testLine = line + words[n] + ' ';
+    if (ctx.measureText(testLine).width > maxWidth && n > 0) {
+      lines.push(line.trim());
+      line = words[n] + ' ';
     } else {
-      linea = prueba;
+      line = testLine;
     }
   }
-  ctx.fillText(linea, x, posY);
+  lines.push(line.trim());
+  const totalHeight = lines.length * lineHeight;
+  let startY = y - totalHeight / 2 + lineHeight / 2;
+  lines.forEach((l, idx) => {
+    ctx.fillText(l, x, startY + idx * lineHeight);
+  });
 }
 
-// Renderizado de cada fotograma del Quiz
+// Motor de renderizado a 60 FPS
 function renderLoop(now) {
-  const duracionMs = Math.max(5, Number(secondsInput.value)) * 1000;
-  const progreso = ((now - startTime) % duracionMs) / duracionMs;
-  const theme = THEMES[themeSelect.value];
-  const item = currentItem || { categoria: 'TRIVIA', pregunta: 'Cargando pregunta...', a: 'A', b: 'B', c: 'C', correcta: 'A' };
+  const duracionSeg = Math.max(5, Number(secondsInput.value) || 9);
+  const tiempoReveal = 2.2;
+  const tiempoPregunta = duracionSeg - tiempoReveal;
+  const elapsed = ((now - startTime) / 1000) % duracionSeg;
+  const isRevealed = elapsed >= tiempoPregunta;
 
-  // Fondo degradado animado
-  const grad = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
-  grad.addColorStop(0, theme.bg1);
-  grad.addColorStop(1, theme.bg2);
+  // Fondo degradado oscuro
+  const grad = ctx.createLinearGradient(0, 0, 0, 1920);
+  grad.addColorStop(0, '#090d16');
+  grad.addColorStop(0.5, '#0f172a');
+  grad.addColorStop(1, '#090d16');
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.fillRect(0, 0, 1080, 1920);
 
-  // Partículas decorativas sutiles
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.03)';
-  for (let i = 0; i < 6; i++) {
-    const yPart = ((now * 0.05 + i * 320) % 2000) - 50;
+  // Partículas
+  particles.forEach(p => {
+    p.y -= p.speed;
+    if (p.y < -20) p.y = 1940;
     ctx.beginPath();
-    ctx.arc(150 + i * 160, yPart, 40 + i * 10, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(56, 189, 248, ${p.alpha})`;
     ctx.fill();
-  }
+  });
 
-  const cx = canvas.width / 2;
-  const revelado = progreso >= 0.72;
+  // Marco interior
+  ctx.strokeStyle = 'rgba(56, 189, 248, 0.25)';
+  ctx.lineWidth = 4;
+  roundRect(ctx, 48, 60, 984, 1800, 44);
+  ctx.stroke();
 
-  // Etiqueta superior de categoría
-  ctx.fillStyle = theme.accent;
-  ctx.beginPath();
-  ctx.roundRect(cx - 260, 140, 520, 64, 32);
+  // Etiqueta de categoría
+  ctx.fillStyle = '#38bdf8';
+  roundRect(ctx, 250, 150, 580, 68, 34);
   ctx.fill();
-
-  ctx.fillStyle = '#05080f';
-  ctx.font = '900 32px sans-serif';
+  ctx.fillStyle = '#080b12';
+  ctx.font = '800 32px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText(item.categoria.toUpperCase(), cx, 183);
+  ctx.textBaseline = 'middle';
+  ctx.fillText((currentItem.categoria || 'TRIVIA').toUpperCase(), 540, 185);
 
   // Caja de la pregunta
-  ctx.fillStyle = theme.card;
-  ctx.beginPath();
-  ctx.roundRect(80, 250, 920, 340, 36);
+  ctx.fillStyle = 'rgba(30, 41, 59, 0.75)';
+  roundRect(ctx, 95, 270, 890, 420, 36);
   ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
   ctx.lineWidth = 3;
   ctx.stroke();
 
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '800 52px sans-serif';
-  dibujarTextoMultilinea(item.pregunta, cx, 365, 830, 70);
+  ctx.fillStyle = '#f8fafc';
+  ctx.font = '700 54px sans-serif';
+  wrapText(ctx, currentItem.pregunta || '', 540, 480, 800, 72);
 
-  // Reloj cuenta regresiva
-  const tiempoRestante = Math.max(0, Math.ceil((0.72 - progreso) * Number(secondsInput.value)));
+  // Temporizador circular central
+  const restante = isRevealed ? 0 : Math.ceil(tiempoPregunta - elapsed);
   ctx.beginPath();
-  ctx.arc(cx, 700, 68, 0, Math.PI * 2);
-  ctx.fillStyle = revelado ? '#10b981' : theme.accent;
+  ctx.arc(540, 815, 72, 0, Math.PI * 2);
+  ctx.fillStyle = isRevealed ? '#22c55e' : '#38bdf8';
   ctx.fill();
+  ctx.fillStyle = '#080b12';
+  ctx.font = '900 62px sans-serif';
+  ctx.fillText(isRevealed ? '✓' : String(restante), 540, 818);
 
-  ctx.fillStyle = '#05080f';
-  ctx.font = '900 58px sans-serif';
-  ctx.fillText(revelado ? '✓' : tiempoRestante, cx, 720);
-
-  // Opciones A, B y C
+  // Opciones A, B, C
   const opciones = [
-    { letra: 'A', texto: item.a, y: 830 },
-    { letra: 'B', texto: item.b, y: 1020 },
-    { letra: 'C', texto: item.c, y: 1210 }
+    { letra: 'A', texto: currentItem.a },
+    { letra: 'B', texto: currentItem.b },
+    { letra: 'C', texto: currentItem.c }
   ];
+  const correcta = (currentItem.correcta || '').toUpperCase().trim();
 
-  opciones.forEach(op => {
-    const esCorrecta = item.correcta.toUpperCase() === op.letra;
-    let fill = theme.card;
-    let stroke = 'rgba(255,255,255,0.15)';
-    let scale = 1;
+  opciones.forEach((op, idx) => {
+    const boxY = 950 + idx * 195;
+    const esCorrecta = op.letra === correcta;
 
-    if (revelado) {
-      if (esCorrecta) {
-        fill = '#059669';
-        stroke = '#34d399';
-        scale = 1.03;
-      } else {
-        fill = 'rgba(15, 23, 42, 0.45)';
-      }
+    if (isRevealed && esCorrecta) {
+      ctx.fillStyle = '#16a34a';
+      ctx.strokeStyle = '#4ade80';
+    } else if (isRevealed && !esCorrecta) {
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+      ctx.strokeStyle = 'rgba(71, 85, 105, 0.3)';
+    } else {
+      ctx.fillStyle = 'rgba(30, 41, 59, 0.85)';
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.35)';
     }
 
-    ctx.save();
-    ctx.translate(cx, op.y + 72);
-    ctx.scale(scale, scale);
-    ctx.translate(-cx, -(op.y + 72));
-
-    ctx.fillStyle = fill;
-    ctx.beginPath();
-    ctx.roundRect(90, op.y, 900, 145, 28);
+    roundRect(ctx, 110, boxY, 860, 155, 30);
     ctx.fill();
-    ctx.strokeStyle = stroke;
     ctx.lineWidth = 4;
     ctx.stroke();
 
-    // Círculo de letra
-    ctx.fillStyle = revelado && esCorrecta ? '#ffffff' : theme.accent;
+    // Círculo letra
     ctx.beginPath();
-    ctx.arc(175, op.y + 72, 42, 0, Math.PI * 2);
+    ctx.arc(195, boxY + 77, 44, 0, Math.PI * 2);
+    ctx.fillStyle = isRevealed && esCorrecta ? '#ffffff' : '#38bdf8';
     ctx.fill();
 
-    ctx.fillStyle = '#05080f';
+    ctx.fillStyle = '#080b12';
     ctx.font = '900 42px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText(op.letra, 175, op.y + 87);
+    ctx.fillText(op.letra, 195, boxY + 80);
 
-    // Texto de opción
-    ctx.fillStyle = '#ffffff';
+    // Texto opción
+    ctx.fillStyle = isRevealed && !esCorrecta ? '#64748b' : '#f8fafc';
     ctx.font = '700 44px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(op.texto, 245, op.y + 88);
-    ctx.restore();
+    ctx.fillText(op.texto || '', 270, boxY + 80);
   });
 
-  // Barra de tiempo visual
-  const progresoTiempo = Math.min(1, progreso / 0.72);
-  ctx.fillStyle = 'rgba(255,255,255,0.12)';
-  ctx.fillRect(140, 1440, 800, 16);
-  ctx.fillStyle = revelado ? '#10b981' : theme.accent;
-  ctx.fillRect(140, 1440, 800 * (revelado ? 1 : 1 - progresoTiempo), 16);
+  // Barra de tiempo inferior
+  const progreso = isRevealed ? 1 : Math.min(1, elapsed / tiempoPregunta);
+  ctx.fillStyle = '#1e293b';
+  roundRect(ctx, 110, 1575, 860, 26, 13);
+  ctx.fill();
 
-  // CTA y Marca del canal para retención y branding
-  ctx.fillStyle = '#cbd5e1';
-  ctx.font = '600 36px sans-serif';
+  ctx.fillStyle = isRevealed ? '#22c55e' : '#38bdf8';
+  roundRect(ctx, 110, 1575, Math.max(26, 860 * (1 - progreso)), 26, 13);
+  ctx.fill();
+
+  // Llamado a la acción y marca
   ctx.textAlign = 'center';
-  ctx.fillText('Comenta tu respuesta antes de que acabe el tiempo 👇', cx, 1550);
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '600 34px sans-serif';
+  ctx.fillText('Comenta tu respuesta antes de que acabe el tiempo 👇', 540, 1665);
 
-  ctx.fillStyle = theme.accent;
+  ctx.fillStyle = '#38bdf8';
   ctx.font = '800 40px sans-serif';
-  ctx.fillText(channelHandleInput.value, cx, 1650);
+  ctx.fillText(channelHandleInput.value || '@MenteCuriosaTV', 540, 1745);
 
   requestAnimationFrame(renderLoop);
 }
 requestAnimationFrame(renderLoop);
 
-// Sintetizador de efectos de sonido de Quiz (Tic-Tac + Campana de acierto)
+// Sintetizador de audio (tic-tac y campana de respuesta correcta)
 function crearAudioQuiz(duracionSeg) {
-  const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  const dest = audioCtx.createMediaStreamDestination();
-  const master = audioCtx.createGain();
-  master.gain.value = 0.35;
-  master.connect(dest);
+  const AudioCtx = window.AudioContext || window.webkitAudioContext;
+  const ctxAudio = new AudioCtx();
+  const dest = ctxAudio.createMediaStreamDestination();
+  const tiempoPregunta = duracionSeg - 2.2;
 
-  const ahora = audioCtx.currentTime;
-  const tiempoRevelacion = duracionSeg * 0.72;
-
-  // Sonido Tic-Tac cada 0.5 segundos durante la cuenta regresiva
-  for (let t = 0; t < tiempoRevelacion - 0.2; t += 0.5) {
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
+  const totalTicks = Math.floor(tiempoPregunta);
+  for (let s = 0; s < totalTicks; s++) {
+    const osc = ctxAudio.createOscillator();
+    const gain = ctxAudio.createGain();
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(t % 1 === 0 ? 880 : 660, ahora + t);
-    gain.gain.setValueAtTime(0.25, ahora + t);
-    gain.gain.exponentialRampToValueAtTime(0.001, ahora + t + 0.08);
+    osc.frequency.setValueAtTime(s % 2 === 0 ? 880 : 660, ctxAudio.currentTime + s);
+    gain.gain.setValueAtTime(0.001, ctxAudio.currentTime + s);
+    gain.gain.exponentialRampToValueAtTime(0.18, ctxAudio.currentTime + s + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctxAudio.currentTime + s + 0.12);
     osc.connect(gain);
-    gain.connect(master);
-    osc.start(ahora + t);
-    osc.stop(ahora + t + 0.09);
+    gain.connect(dest);
+    osc.start(ctxAudio.currentTime + s);
+    osc.stop(ctxAudio.currentTime + s + 0.14);
   }
 
-  // Acorde brillante al revelar la respuesta correcta
-  [523.25, 659.25, 783.99, 1046.50].forEach((freq, idx) => {
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
+  const notas = [523.25, 659.25, 783.99, 1046.5];
+  notas.forEach((freq, idx) => {
+    const osc = ctxAudio.createOscillator();
+    const gain = ctxAudio.createGain();
+    const t = ctxAudio.currentTime + tiempoPregunta + idx * 0.06;
     osc.type = 'sine';
-    const inicio = ahora + tiempoRevelacion + idx * 0.05;
-    osc.frequency.setValueAtTime(freq, inicio);
-    gain.gain.setValueAtTime(0.3, inicio);
-    gain.gain.exponentialRampToValueAtTime(0.001, inicio + 1.2);
+    osc.frequency.setValueAtTime(freq, t);
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.exponentialRampToValueAtTime(0.22, t + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 1.1);
     osc.connect(gain);
-    gain.connect(master);
-    osc.start(inicio);
-    osc.stop(inicio + 1.25);
+    gain.connect(dest);
+    osc.start(t);
+    osc.stop(t + 1.15);
   });
 
-  return { stream: dest.stream, ctx: audioCtx };
+  return { ctx: ctxAudio, stream: dest.stream };
 }
 
-// Grabar un solo video de la cola como Promesa
-function grabarVideoIndividual(item, indice, duracionSeg) {
+// Vista previa
+btnPreview.addEventListener('click', () => {
+  const lista = obtenerListaPreguntas();
+  if (!lista) return alert('Revisa el formato JSON de tus preguntas.');
+  currentItem = lista[0];
+  startTime = performance.now();
+});
+
+// Grabación individual sin descarga suelta
+function grabarVideoIndividual(item, duracionSeg) {
   return new Promise((resolve) => {
     currentItem = item;
     startTime = performance.now();
 
     const videoStream = canvas.captureStream(60);
     const audioObj = crearAudioQuiz(duracionSeg);
-    const combined = new MediaStream([...videoStream.getVideoTracks(), ...audioObj.stream.getAudioTracks()]);
+    const combined = new MediaStream([
+      ...videoStream.getVideoTracks(),
+      ...audioObj.stream.getAudioTracks()
+    ]);
+
+    const mimeType = MediaRecorder.isTypeSupported('video/mp4')
+      ? 'video/mp4'
+      : 'video/webm';
+    const extension = mimeType === 'video/mp4' ? 'mp4' : 'webm';
 
     const recorder = new MediaRecorder(combined, {
-      mimeType: 'video/webm;codecs=vp9,opus',
+      mimeType: mimeType,
       videoBitsPerSecond: 6000000
     });
 
     const chunks = [];
-    recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+    recorder.ondataavailable = (e) => {
+      if (e.data.size > 0) chunks.push(e.data);
+    };
 
     recorder.onstop = () => {
       audioObj.ctx.close();
-      const blob = new Blob(chunks, { type: 'video/webm' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      const nombreLimpio = item.categoria.replace(/[^a-zA-Z0-9]/g, '_');
-      a.download = `Quiz_${indice + 1}_${nombreLimpio}.webm`;
-      a.click();
-      resolve();
+      const blob = new Blob(chunks, { type: mimeType });
+      resolve({ blob, extension });
     };
 
     recorder.start();
@@ -301,7 +293,7 @@ function grabarVideoIndividual(item, indice, duracionSeg) {
   });
 }
 
-// Ejecución secuencial de todo el lote
+// Generación y descarga masiva en un único ZIP
 btnStartBatch.addEventListener('click', async () => {
   if (isBatchRunning) return;
   const lista = obtenerListaPreguntas();
@@ -312,20 +304,34 @@ btnStartBatch.addEventListener('click', async () => {
   btnPreview.disabled = true;
   recBadge.classList.remove('hidden');
 
-  const duracionSeg = Math.max(5, Number(secondsInput.value));
+  const duracionSeg = Math.max(5, Number(secondsInput.value) || 9);
+  const zip = new JSZip();
 
   for (let i = 0; i < lista.length; i++) {
     const porcentaje = Math.round((i / lista.length) * 100);
-    batchCounter.textContent = `Grabando video ${i + 1} de ${lista.length}...`;
+    batchCounter.textContent = `Grabando ${i + 1} de ${lista.length}...`;
     batchPercent.textContent = `${porcentaje}%`;
     batchProgressBar.style.width = `${porcentaje}%`;
 
-    await grabarVideoIndividual(lista[i], i, duracionSeg);
-    // Pausa breve entre descargas para que el navegador no bloquee múltiples archivos
-    await new Promise(r => setTimeout(r, 800));
+    const { blob, extension } = await grabarVideoIndividual(lista[i], duracionSeg);
+    const nombreLimpio = (lista[i].categoria || `Pregunta_${i + 1}`).replace(/[^a-zA-Z0-9]/g, '_');
+    zip.file(`Quiz_${i + 1}_${nombreLimpio}.${extension}`, blob);
   }
 
-  batchCounter.textContent = `¡Lote completado! (${lista.length} videos descargados)`;
+  batchCounter.textContent = 'Empaquetando archivo ZIP...';
+  batchPercent.textContent = '99%';
+  batchProgressBar.style.width = '99%';
+
+  const zipBlob = await zip.generateAsync({ type: 'blob' });
+  const url = URL.createObjectURL(zipBlob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `Lote_Quiz_${lista.length}_Videos.zip`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+
+  batchCounter.textContent = `¡Listo! Guarda el ZIP con tus ${lista.length} videos`;
   batchPercent.textContent = '100%';
   batchProgressBar.style.width = '100%';
   isBatchRunning = false;
